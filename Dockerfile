@@ -1,7 +1,7 @@
 
 FROM php:8.2-cli
 
-# Install system libraries and tools
+# Install required system libraries and tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libsqlite3-dev \
     libzip-dev \
@@ -13,22 +13,38 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     && rm -rf /var/lib/apt/lists/*
 
-# Install PHP extensions. GD lets the applicant PDF embed passport photos.
+# Configure and install PHP extensions
 RUN docker-php-ext-configure gd --with-jpeg --with-webp \
-    && docker-php-ext-install pdo_sqlite zip gd
+    && docker-php-ext-install -j$(nproc) \
+       pdo_sqlite \
+       pdo_mysql \
+       mysqli \
+       zip \
+       gd
 
+# Set application working directory
 WORKDIR /app
 
+# Install Composer 2
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# Copy Composer dependency files
 COPY composer.json composer.lock ./
 
-RUN composer install --no-dev --prefer-dist --no-interaction --no-progress
+# Install production dependencies
+RUN composer install \
+    --no-dev \
+    --prefer-dist \
+    --no-interaction \
+    --no-progress \
+    --optimize-autoloader
 
+# Copy application files
 COPY . .
 
+# Railway application port
 EXPOSE 8080
 
+# Start PHP built-in server
 CMD ["sh", "-c", "php -d upload_max_filesize=25M -d post_max_size=27M -S 0.0.0.0:${PORT:-8080} -t ."]
-
 
