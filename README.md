@@ -1,1 +1,1 @@
-# seku-vote-portal
+# seku-voting-portal
